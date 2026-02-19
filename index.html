@@ -643,9 +643,9 @@
                 if (ABS_DIFF < 10) { 
                     this.potentialScore = 10; this.rank = "PERFECT"; 
                 } else if (diff > 0 && diff < 25) { 
-                    this.potentialScore = 5; this.rank = "GOOD"; 
+                    this.potentialScore = 5; this.rank = "NOGOOD"; 
                 } else if (diff > 0 && diff < 40) { 
-                    this.potentialScore = 1; this.rank = "BAD"; 
+                    this.potentialScore = 1; this.rank = "DANGEROUS"; 
                 } else { 
                     // 範囲外 (空振り or 通り過ぎ) -> ミス扱い
                     this.triggerMiss("MISS"); 
@@ -662,7 +662,7 @@
                 if (isFever) finalScore *= 2;
                 let particleColor = '#aaa'; let pCount = 10;
                 if (this.rank === "PERFECT") { particleColor = isFever ? '#ff9900' : '#ff00dd'; pCount = 20; incrementCombo(); }
-                else if (this.rank === "GOOD") { particleColor = '#0f0'; resetCombo(); }
+                else if (this.rank === "NOGOOD") { particleColor = '#0f0'; resetCombo(); }
                 else { resetCombo(); }
                 createParticles(this.x, this.y + 20, particleColor, pCount, isFever ? 2.0 : 1.0);
                 if (isFever) createParticles(this.x, this.y + 20, '#fff', 10, 2.0);
@@ -682,7 +682,7 @@
 
         function showStartScreen() {
             MESSAGE_BOX.innerHTML = `
-                <h1>イーグル・リズム・ロック<br><span style="font-size:20px; color:#fff;">- HARD JUDGE -</span></h1>
+                <h1>イーグル・リズム・ロック<br><span style="font-size:20px; color:#fff;">- OFFLINE EDITION -</span></h1>
                 <div style="font-size: 14px; text-align: left; padding: 0 20px;">
                     1. <strong>[CLAMP]</strong> ボタンで挟む<br>
                     2. <strong>[LOCK]</strong> ボタンで固定
@@ -780,7 +780,7 @@
                 if (result) {
                     let color = "#aaa"; let text = result.rank;
                     if (result.rank === "PERFECT") { color = isFever ? "#ffaa00" : "#ff00dd"; if (isFever) text += " x2"; } 
-                    else if (result.rank === "GOOD") color = "#0f0";
+                    else if (result.rank === "NOGOOD") color = "#0f0";
                     addScore(result.score); createJudgeText(target.x, target.y - 120, text, color);
                 }
             }
