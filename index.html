@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>イーグル・リズム・ロック - ADJUSTED EDITION</title>
+    <title>イーグル・リズム・ロック - HARD JUDGE</title>
     <style>
         body {
             margin: 0;
@@ -302,16 +302,15 @@
         const PATTERNS = { 1: [0,0,1,0], 2: [1,0,1,0], 3: [1,1,1,0], 4: [1,1,1,1], 5: [1,0,1,1] };
         let clamps = []; let particles = []; 
         
-        // サイズ変更に合わせて調整
         let plateY = 0; 
-        let plateHeight = 35; // 板を少し厚く
+        let plateHeight = 35; 
         const SPAWN_Y = -250; 
 
-        // カラー設定 (Orange & Dark Orange for Layering)
+        // カラー設定
         const EAGLE_ORANGE = '#FFAA00'; 
         const EAGLE_DARK = '#B36B00'; 
 
-        // Sound Engine (Stable)
+        // Sound Engine
         class SoundEngine {
             constructor() {
                 window.AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -355,7 +354,6 @@
 
                     if (beatNumber % 2 === 1) this.playSnare(time, velocity);
 
-                    // Scale expanded to prevent index out of bounds
                     const scale = [164.8, 196, 220, 246.9, 293.7, 329.6, 370, 392.0, 440.0];
                     let noteIdx = -1;
                     
@@ -371,9 +369,7 @@
                         this.playLead(time, scale[noteIdx], 0.3 * velocity);
                         this.playLead(time + sixteenth * 3, scale[noteIdx], 0.1); 
                     }
-                } catch(e) {
-                    // console.error("Audio scheduling error:", e);
-                }
+                } catch(e) {}
             }
 
             playKick(time, vel) {
@@ -519,10 +515,7 @@
             constructor(startX) {
                 this.x = startX; 
                 this.y = SPAWN_Y; 
-                // ターゲットY座標の調整: 
-                // クランプの中心原点から「くわえ口の天井」までの距離を考慮し、
-                // 板材(plateY)がくわえ口の奥深くまで刺さる位置を設定。
-                // 描画スケールが1.3倍なので、オフセットも調整。
+                // 目標座標調整（1.3倍スケールに合わせて）
                 this.targetY = plateY - 13; 
                 this.state = 0; this.leverAngle = 0; this.dropSpeed = calculatedDropSpeed; 
                 this.active = true; this.rotation = 0; this.potentialScore = 0; 
@@ -558,7 +551,7 @@
             drawBack(ctx) {
                 ctx.save(); ctx.translate(this.x, this.y);
                 if (this.state === 3) ctx.rotate(this.rotation); 
-                const scale = 1.3; ctx.scale(scale, scale); // スケールを1.3に
+                const scale = 1.3; ctx.scale(scale, scale); 
                 
                 ctx.fillStyle = this.isFeverSpawn ? '#ffaa00' : EAGLE_DARK;
                 
@@ -583,7 +576,7 @@
             drawFront(ctx) {
                 ctx.save(); ctx.translate(this.x, this.y);
                 if (this.state === 3) ctx.rotate(this.rotation); 
-                const scale = 1.3; ctx.scale(scale, scale); // スケールを1.3に
+                const scale = 1.3; ctx.scale(scale, scale); 
                 const colorMain = this.isFeverSpawn ? '#ffcc00' : EAGLE_ORANGE;
 
                 // 1. 吊り輪
@@ -644,11 +637,21 @@
             triggerStop() {
                 const diff = this.targetY - this.y;
                 const ABS_DIFF = Math.abs(diff);
-                // 判定サイズ調整
-                if (ABS_DIFF < 15) { this.potentialScore = 10; this.rank = "PERFECT"; }
-                else if (diff > 0 && diff < 45) { this.potentialScore = 5; this.rank = "GOOD"; }
-                else if (diff > 0 && diff < 75) { this.potentialScore = 1; this.rank = "BAD"; }
-                else { this.triggerMiss("MISS"); return "MISS"; }
+                // 判定サイズ調整 (シビア化)
+                // 空中で止まらないように、範囲外なら即MISS
+                
+                if (ABS_DIFF < 10) { 
+                    this.potentialScore = 10; this.rank = "PERFECT"; 
+                } else if (diff > 0 && diff < 25) { 
+                    this.potentialScore = 5; this.rank = "GOOD"; 
+                } else if (diff > 0 && diff < 40) { 
+                    this.potentialScore = 1; this.rank = "BAD"; 
+                } else { 
+                    // 範囲外 (空振り or 通り過ぎ) -> ミス扱い
+                    this.triggerMiss("MISS"); 
+                    return "MISS"; 
+                }
+                
                 this.state = 1; soundEngine.playClack(); enableLockButton();
                 return "CONTINUE"; 
             }
@@ -679,7 +682,7 @@
 
         function showStartScreen() {
             MESSAGE_BOX.innerHTML = `
-                <h1>イーグル・リズム・ロック<br><span style="font-size:20px; color:#fff;">- RESIZED EDITION -</span></h1>
+                <h1>イーグル・リズム・ロック<br><span style="font-size:20px; color:#fff;">- HARD JUDGE -</span></h1>
                 <div style="font-size: 14px; text-align: left; padding: 0 20px;">
                     1. <strong>[CLAMP]</strong> ボタンで挟む<br>
                     2. <strong>[LOCK]</strong> ボタンで固定
@@ -710,8 +713,10 @@
         }
 
         function updateCalculatedSpeed() {
-            const distance = (plateY - 10) - SPAWN_Y;
-            const timeSeconds = (60 / bpm) * 2;
+            // 落下距離
+            const distance = (plateY - 13) - SPAWN_Y;
+            // 3拍で落下 (余裕を持たせる)
+            const timeSeconds = (60 / bpm) * 3;
             calculatedDropSpeed = distance / (timeSeconds * 60);
         }
 
