@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>イーグル・リズム・ロック - ADJUSTED EDITION</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Arial Black', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* HUD */
+        .hud {
+            padding: 15px 25px; 
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            color: #fff;
+            text-shadow: 2px 2px 0 #000;
+            font-size: 16px;
+            z-index: 10;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .info-group { display: flex; flex-direction: column; gap: 5px; }
+        .score-box, .level-box {
+            background: rgba(0,0,0,0.6);
+            padding: 5px 15px;
+            border-left: 5px solid #ffaa00;
+            transform: skewX(-10deg);
+            min-width: 80px;
+        }
+        .level-box { border-left-color: #00ffff; }
+
+        .safety-area {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            width: 45%;
+            margin-right: 5px;
+        }
+
+        .safety-bar-container {
+            width: 100%;
+            max-width: 180px;
+            height: 20px;
+            background: #333;
+            border: 2px solid #fff;
+            position: relative;
+            transform: skewX(-10deg);
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        #safety-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #ffff00);
+            transition: width 0.2s;
+        }
+
+        #combo-display {
+            position: absolute;
+            top: 120px;
+            left: 20px;
+            font-size: 40px;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+            opacity: 0;
+            transition: transform 0.1s;
+            transform: skewX(-10deg);
+            z-index: 5;
+        }
+
+        /* コントローラーエリア */
+        #controls-area {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            align-items: center;
+            pointer-events: auto;
+            padding: 0 20px;
+            box-sizing: border-box;
+            z-index: 100;
+        }
+
+        .game-btn {
+            flex: 1;
+            max-width: 200px;
+            height: 70px;
+            border: 3px solid rgba(255,255,255,0.8);
+            border-radius: 8px;
+            font-size: 24px;
+            font-weight: 900;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 2px 2px 0 #000;
+            transition: all 0.1s;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.5);
+            background: linear-gradient(to bottom, #444, #222);
+        }
+        .game-btn:active { transform: translateY(5px); box-shadow: 0 0 0 rgba(0,0,0,0.5); }
+        #btn-clamp { border-color: #00ffff; background: linear-gradient(to bottom, #008888, #004444); }
+        #btn-clamp:active { background: linear-gradient(to bottom, #00aaaa, #006666); }
+        #btn-lock { border-color: #ff0055; background: linear-gradient(to bottom, #880022, #440011); }
+        #btn-lock.disabled { opacity: 0.3; filter: grayscale(100%); pointer-events: none; border-color: #888; }
+        #btn-lock:not(.disabled):active { background: linear-gradient(to bottom, #aa0033, #660011); }
+
+        #fever-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 50%, rgba(255, 170, 0, 0.3) 100%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 1;
+            mix-blend-mode: screen;
+        }
+        
+        .fever-text {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10vw;
+            color: rgba(255, 200, 0, 0.1);
+            font-weight: 900;
+            pointer-events: none;
+            display: none;
+            z-index: 0;
+            white-space: nowrap;
+        }
+
+        #center-message {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #fff;
+            pointer-events: auto;
+            z-index: 120;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border: 4px solid #ffaa00;
+            width: 85%;
+            max-width: 400px;
+            max-height: 70vh;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(255, 170, 0, 0.5);
+            border-radius: 10px;
+        }
+
+        .btn-start {
+            background: #d00;
+            color: white;
+            border: 2px solid white;
+            padding: 10px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 0;
+            margin-top: 15px;
+            box-shadow: 5px 5px 0 #800;
+            transition: transform 0.1s;
+            display: inline-block;
+            transform: skewX(-10deg);
+        }
+        .btn-start:active { transform: skewX(-10deg) translate(2px, 2px); box-shadow: 2px 2px 0 #800; }
+
+        h1 {
+            font-size: 24px;
+            margin: 0 0 10px 0;
+            color: #ffaa00;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 3px 3px 0 #d00;
+            line-height: 1.2;
+            font-style: italic;
+        }
+
+        .judge-text {
+            position: absolute;
+            font-size: 40px;
+            font-weight: 900;
+            color: #fff;
+            pointer-events: none;
+            animation: popUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            text-shadow: 3px 3px 0 #000;
+            z-index: 15;
+            white-space: nowrap;
+            font-style: italic;
+        }
+        @keyframes popUp {
+            0% { transform: translate(-50%, -50%) scale(0.5) rotate(-5deg); opacity: 0; }
+            50% { transform: translate(-50%, -120%) scale(1.3) rotate(0deg); opacity: 1; }
+            100% { transform: translate(-50%, -150%) scale(1.0) rotate(5deg); opacity: 0; }
+        }
+        .pulse { animation: pulse 0.1s linear; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+    <div id="fever-overlay"></div>
+    <div class="fever-text" id="bg-text">HIGH OUTPUT</div>
+
+    <div id="ui-layer">
+        <div class="hud">
+            <div class="info-group">
+                <div class="score-box">
+                    <div style="font-size: 10px; color:#aaa;">SCORE</div>
+                    <div id="score">0</div>
+                </div>
+                <div class="level-box">
+                    <div style="font-size: 10px; color:#aaa;">LEVEL</div>
+                    <div id="level">1</div>
+                </div>
+            </div>
+            
+            <div class="safety-area">
+                <div style="font-size: 10px; color:#aaa; text-align:right;">SAFETY</div>
+                <div class="safety-bar-container">
+                    <div id="safety-bar"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="combo-display">CHAIN: 0</div>
+
+        <div id="controls-area" style="display: none;">
+            <div id="btn-clamp" class="game-btn">CLAMP</div>
+            <div id="btn-lock" class="game-btn disabled">LOCK</div>
+        </div>
+
+        <div id="center-message">
+            <!-- JSで動的に書き換え -->
+        </div>
+    </div>
+
+    <script>
+        const CANVAS = document.getElementById('gameCanvas');
+        const CTX = CANVAS.getContext('2d');
+        const SAFETY_BAR = document.getElementById('safety-bar');
+        const SCORE_EL = document.getElementById('score');
+        const LEVEL_EL = document.getElementById('level');
+        const COMBO_EL = document.getElementById('combo-display');
+        const MESSAGE_BOX = document.getElementById('center-message');
+        const FEVER_OVERLAY = document.getElementById('fever-overlay');
+        const BG_TEXT = document.getElementById('bg-text');
+        
+        const CONTROLS_AREA = document.getElementById('controls-area');
+        const BTN_CLAMP = document.getElementById('btn-clamp');
+        const BTN_LOCK = document.getElementById('btn-lock');
+
+        const STATE = { IDLE: 0, PLAYING: 1, GAMEOVER: 2 };
+        let currentState = STATE.IDLE;
+
+        let score = 0; let safety = 100; let combo = 0; let maxCombo = 0; let isFever = false; let currentLevel = 1;
+        let bpm = 128; let scrollSpeed = 3.0; let speedMultiplier = 1.0; let calculatedDropSpeed = 0;
+
+        let audioContext = null; let nextNoteTime = 0.0; let beatCount = 0; let lastTime = 0;
+        const SCHEDULE_AHEAD_TIME = 0.1; 
+        const PATTERNS = { 1: [0,0,1,0], 2: [1,0,1,0], 3: [1,1,1,0], 4: [1,1,1,1], 5: [1,0,1,1] };
+        let clamps = []; let particles = []; 
+        
+        // サイズ変更に合わせて調整
+        let plateY = 0; 
+        let plateHeight = 35; // 板を少し厚く
+        const SPAWN_Y = -250; 
+
+        // カラー設定 (Orange & Dark Orange for Layering)
+        const EAGLE_ORANGE = '#FFAA00'; 
+        const EAGLE_DARK = '#B36B00'; 
+
+        // Sound Engine (Stable)
+        class SoundEngine {
+            constructor() {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                try { this.ctx = new AudioContext(); } catch (e) { this.ctx = null; }
+                this.masterGain = null;
+            }
+            resume() { 
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(e=>{}); 
+                if (this.ctx && !this.masterGain) {
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.4; 
+                    this.masterGain.connect(this.ctx.destination);
+                }
+            }
+            
+            playBeat(time, beatNumber) {
+                if (!this.ctx || !this.masterGain) return;
+                
+                try {
+                    const barStep = beatNumber % 16; 
+                    const phraseStep = beatNumber % 32; 
+                    const isDownbeat = (beatNumber % 4 === 0);
+                    const velocity = isDownbeat ? 1.0 : 0.8;
+
+                    if (barStep % 4 === 0) this.playKick(time, velocity);
+
+                    const sixteenth = 60 / bpm / 4;
+                    this.playHiHat(time, false, 0.1 * velocity); 
+                    this.playHiHat(time + sixteenth, false, 0.05); 
+                    this.playHiHat(time + sixteenth*3, false, 0.05);
+                    this.playHiHat(time + sixteenth*2, true, 0.25 * velocity); 
+
+                    const root = 41.2; 
+                    let freq = root;
+                    if (phraseStep >= 16) {
+                        if (barStep % 4 === 2) freq = root * 1.5; 
+                        if (barStep % 4 === 3) freq = root * 1.33; 
+                    }
+                    this.playBass(time, freq, 0.4 * velocity);
+                    this.playBass(time + sixteenth * 2.5, freq * 2, 0.25); 
+
+                    if (beatNumber % 2 === 1) this.playSnare(time, velocity);
+
+                    // Scale expanded to prevent index out of bounds
+                    const scale = [164.8, 196, 220, 246.9, 293.7, 329.6, 370, 392.0, 440.0];
+                    let noteIdx = -1;
+                    
+                    if (phraseStep < 16) {
+                        const pattern = [0, -1, 2, -1, 3, 2, 0, -1, 5, -1, 3, -1, 2, 3, 0, -1];
+                        noteIdx = pattern[barStep];
+                    } else {
+                        const pattern = [5, 5, 4, 5, 7, 5, 4, 2, 5, 5, 4, 5, 8, 7, 5, 2];
+                        noteIdx = pattern[barStep % 16];
+                    }
+
+                    if (noteIdx >= 0 && noteIdx < scale.length) {
+                        this.playLead(time, scale[noteIdx], 0.3 * velocity);
+                        this.playLead(time + sixteenth * 3, scale[noteIdx], 0.1); 
+                    }
+                } catch(e) {
+                    // console.error("Audio scheduling error:", e);
+                }
+            }
+
+            playKick(time, vel) {
+                if (!isFinite(time)) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.masterGain);
+                osc.frequency.setValueAtTime(120, time);
+                osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.5);
+                gain.gain.setValueAtTime(1.0 * vel, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.5);
+                osc.start(time); osc.stop(time + 0.5);
+            }
+
+            playHiHat(time, open, vol) {
+                if (!isFinite(time)) return;
+                const bufferSize = this.ctx.sampleRate * (open ? 0.3 : 0.05);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass'; filter.frequency.value = 7000;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + (open ? 0.2 : 0.05));
+                noise.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+                noise.start(time);
+            }
+
+            playSnare(time, vel) {
+                if (!isFinite(time)) return;
+                const bufferSize = this.ctx.sampleRate * 0.2;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.8;
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass'; filter.frequency.value = 2000;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.5 * vel, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.15);
+                noise.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+                noise.start(time);
+            }
+
+            playBass(time, freq, vol) {
+                if (!isFinite(time) || !isFinite(freq)) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, time);
+                filter.type = 'lowpass'; filter.Q.value = 8; 
+                filter.frequency.setValueAtTime(freq * 4, time);
+                filter.frequency.exponentialRampToValueAtTime(freq, time + 0.2);
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+                osc.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+                osc.start(time); osc.stop(time + 0.3);
+            }
+
+            playLead(time, freq, vol) {
+                if (!isFinite(time) || !isFinite(freq)) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, time);
+                const cutoffMod = 1000 + Math.sin(time * 2) * 500; 
+                filter.type = 'lowpass'; filter.Q.value = 2;
+                filter.frequency.setValueAtTime(freq + cutoffMod, time);
+                filter.frequency.exponentialRampToValueAtTime(freq, time + 0.3);
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.4);
+                osc.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+                osc.start(time); osc.stop(time + 0.4);
+            }
+
+            playClack() { if(this.ctx) this.playNoise(0.04, 1500); }
+            playLock() { if(this.ctx) {
+                this.playNoise(0.1, 600);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.3);
+            }}
+            playMiss() { if(this.ctx) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(50, this.ctx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.5);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.5);
+            }}
+            playNoise(duration, filterFreq) {
+                if(!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass'; filter.frequency.value = filterFreq;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                noise.connect(filter); filter.connect(gain);
+                gain.connect(this.ctx.destination); noise.start();
+            }
+        }
+        
+        let soundEngine = new SoundEngine();
+
+        class Particle {
+            constructor(x, y, color, speedMod = 1) {
+                this.x = x; this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (Math.random() * 5 + 2) * speedMod;
+                this.vx = Math.cos(angle) * speed; this.vy = Math.sin(angle) * speed;
+                this.life = 1.0; this.color = color;
+                this.size = Math.random() * 6 + 3; this.gravity = 0.5;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.vy += this.gravity; this.life -= 0.03; }
+            draw(ctx) {
+                ctx.globalAlpha = this.life; ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size); ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class EagleClamp {
+            constructor(startX) {
+                this.x = startX; 
+                this.y = SPAWN_Y; 
+                // ターゲットY座標の調整: 
+                // クランプの中心原点から「くわえ口の天井」までの距離を考慮し、
+                // 板材(plateY)がくわえ口の奥深くまで刺さる位置を設定。
+                // 描画スケールが1.3倍なので、オフセットも調整。
+                this.targetY = plateY - 13; 
+                this.state = 0; this.leverAngle = 0; this.dropSpeed = calculatedDropSpeed; 
+                this.active = true; this.rotation = 0; this.potentialScore = 0; 
+                this.rank = ""; this.isFeverSpawn = isFever;
+                this.vx = 0; this.vy = 0; this.vr = 0;
+            }
+            update() {
+                this.x -= scrollSpeed * speedMultiplier;
+                
+                if (this.state === 0) {
+                    this.y += this.dropSpeed;
+                    if (this.y > this.targetY + 80) { 
+                        this.triggerMiss("MISS"); 
+                    }
+                } else if (this.state === 1) {
+                    // Stop
+                } else if (this.state === 2) {
+                    if (this.leverAngle < Math.PI * 0.7) this.leverAngle += 0.3; 
+                } else if (this.state === 3) {
+                    // Miss
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.vy += 0.5; 
+                    this.rotation += this.vr;
+                }
+                
+                if (this.x < -300 || this.y > CANVAS.height + 200) {
+                    this.active = false; 
+                    if (this.state === 0) damageSafety(15);
+                }
+            }
+
+            drawBack(ctx) {
+                ctx.save(); ctx.translate(this.x, this.y);
+                if (this.state === 3) ctx.rotate(this.rotation); 
+                const scale = 1.3; ctx.scale(scale, scale); // スケールを1.3に
+                
+                ctx.fillStyle = this.isFeverSpawn ? '#ffaa00' : EAGLE_DARK;
+                
+                ctx.beginPath();
+                ctx.moveTo(-15, 10); 
+                ctx.lineTo(-45, 10);
+                ctx.lineTo(-45, 60);
+                ctx.lineTo(-15, 60);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(-15, 10);
+                ctx.lineTo(-15, -35);
+                ctx.lineTo(-45, -20);
+                ctx.lineTo(-45, 10);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            drawFront(ctx) {
+                ctx.save(); ctx.translate(this.x, this.y);
+                if (this.state === 3) ctx.rotate(this.rotation); 
+                const scale = 1.3; ctx.scale(scale, scale); // スケールを1.3に
+                const colorMain = this.isFeverSpawn ? '#ffcc00' : EAGLE_ORANGE;
+
+                // 1. 吊り輪
+                ctx.fillStyle = '#C0C0C0'; ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, -75, 18, Math.PI, 0); ctx.lineTo(18, -55);
+                ctx.bezierCurveTo(18, -45, 10, -40, 10, -35); ctx.lineTo(-10, -35);
+                ctx.bezierCurveTo(-10, -40, -18, -45, -18, -55); ctx.lineTo(-18, -75);
+                ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(0, -75, 10, 0, Math.PI * 2); ctx.fill();
+
+                // 2. 本体
+                ctx.fillStyle = colorMain; ctx.strokeStyle = '#883300'; ctx.lineWidth = 2;
+                ctx.beginPath();
+                
+                ctx.moveTo(15, -35); 
+                ctx.lineTo(45, -20); 
+                ctx.lineTo(45, 60); 
+                ctx.lineTo(15, 60); 
+                ctx.lineTo(15, 10); 
+                ctx.lineTo(15, -35);
+                
+                ctx.fill(); ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-15, -35);
+                ctx.lineTo(15, -35);
+                ctx.lineTo(15, 10);
+                ctx.bezierCurveTo(10, 5, -10, 5, -15, 10); 
+                ctx.lineTo(-15, -35);
+                ctx.fill(); ctx.stroke();
+
+                // ハイライト
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'; ctx.beginPath(); ctx.ellipse(20, 10, 8, 25, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.font = 'bold 8px Arial'; ctx.fillText('EAGLE', 0, -25); ctx.fillText('1t', 0, -15);
+
+                // 3. ボルト
+                ctx.fillStyle = '#DDD'; ctx.strokeStyle = '#444'; ctx.beginPath(); ctx.arc(0, -25, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                
+                // 4. レバー
+                ctx.save(); ctx.translate(30, -20); 
+                const startAngle = -0.5; 
+                const animAngle = startAngle - this.leverAngle; 
+                ctx.rotate(animAngle); 
+                
+                ctx.fillStyle = '#111'; ctx.strokeStyle = '#555';
+                ctx.beginPath(); ctx.rect(-5, 0, 10, 45); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 48, 9, 0, Math.PI * 2); ctx.lineWidth = 2.5; ctx.stroke();
+                
+                ctx.restore();
+                ctx.restore();
+            }
+
+            draw(ctx) {
+                this.drawBack(ctx);
+                this.drawFront(ctx);
+            }
+
+            triggerStop() {
+                const diff = this.targetY - this.y;
+                const ABS_DIFF = Math.abs(diff);
+                // 判定サイズ調整
+                if (ABS_DIFF < 15) { this.potentialScore = 10; this.rank = "PERFECT"; }
+                else if (diff > 0 && diff < 45) { this.potentialScore = 5; this.rank = "GOOD"; }
+                else if (diff > 0 && diff < 75) { this.potentialScore = 1; this.rank = "BAD"; }
+                else { this.triggerMiss("MISS"); return "MISS"; }
+                this.state = 1; soundEngine.playClack(); enableLockButton();
+                return "CONTINUE"; 
+            }
+            triggerLock() {
+                if (this.state !== 1) return;
+                this.state = 2; soundEngine.playLock(); disableLockButton();
+                let finalScore = this.potentialScore;
+                if (isFever) finalScore *= 2;
+                let particleColor = '#aaa'; let pCount = 10;
+                if (this.rank === "PERFECT") { particleColor = isFever ? '#ff9900' : '#ff00dd'; pCount = 20; incrementCombo(); }
+                else if (this.rank === "GOOD") { particleColor = '#0f0'; resetCombo(); }
+                else { resetCombo(); }
+                createParticles(this.x, this.y + 20, particleColor, pCount, isFever ? 2.0 : 1.0);
+                if (isFever) createParticles(this.x, this.y + 20, '#fff', 10, 2.0);
+                return { rank: this.rank, score: finalScore }; 
+            }
+            triggerMiss(text) {
+                this.state = 3; 
+                this.vy = -6; 
+                this.vx = -3; 
+                this.vr = -0.15; 
+                
+                soundEngine.playMiss();
+                damageSafety(20); resetCombo(); createJudgeText(this.x, this.y - 100, text || "MISS", "#888");
+                disableLockButton();
+            }
+        }
+
+        function showStartScreen() {
+            MESSAGE_BOX.innerHTML = `
+                <h1>イーグル・リズム・ロック<br><span style="font-size:20px; color:#fff;">- RESIZED EDITION -</span></h1>
+                <div style="font-size: 14px; text-align: left; padding: 0 20px;">
+                    1. <strong>[CLAMP]</strong> ボタンで挟む<br>
+                    2. <strong>[LOCK]</strong> ボタンで固定
+                </div>
+                <div style="margin-top:30px;">
+                    <button id="start-btn" class="btn-start">作業開始</button>
+                </div>
+            `;
+            MESSAGE_BOX.style.display = 'block';
+            document.getElementById('start-btn').addEventListener('click', startGame);
+        }
+
+        function initGame() {
+            resize(); window.addEventListener('resize', resize);
+            BTN_CLAMP.addEventListener('touchstart', (e) => { e.preventDefault(); handleClampInput(); }, { passive: false });
+            BTN_LOCK.addEventListener('touchstart', (e) => { e.preventDefault(); handleLockInput(); }, { passive: false });
+            BTN_CLAMP.addEventListener('mousedown', (e) => { handleClampInput(); });
+            BTN_LOCK.addEventListener('mousedown', (e) => { handleLockInput(); });
+            showStartScreen();
+            loop();
+        }
+
+        function resize() {
+            CANVAS.width = window.innerWidth;
+            CANVAS.height = window.innerHeight;
+            plateY = CANVAS.height * 0.65;
+            updateCalculatedSpeed();
+        }
+
+        function updateCalculatedSpeed() {
+            const distance = (plateY - 10) - SPAWN_Y;
+            const timeSeconds = (60 / bpm) * 2;
+            calculatedDropSpeed = distance / (timeSeconds * 60);
+        }
+
+        function startGame() {
+            if (currentState === STATE.PLAYING) return;
+            soundEngine.resume();
+            score = 0; safety = 100; combo = 0; clamps = []; particles = []; beatCount = 0;
+            bpm = 128; scrollSpeed = 3.0; speedMultiplier = 1.0; currentLevel = 1;
+            LEVEL_EL.innerText = currentLevel;
+            resetCombo(); updateCalculatedSpeed(); updateUI();
+            disableLockButton();
+            currentState = STATE.PLAYING;
+            MESSAGE_BOX.style.display = 'none';
+            CONTROLS_AREA.style.display = 'flex';
+            nextNoteTime = soundEngine.ctx ? soundEngine.ctx.currentTime + 0.5 : 0;
+        }
+
+        function gameOver() {
+            currentState = STATE.GAMEOVER;
+            CONTROLS_AREA.style.display = 'none';
+            setFever(false);
+            MESSAGE_BOX.innerHTML = `
+                <h1>作業終了</h1>
+                <p>最終スコア: ${score}</p>
+                <div style="margin-top: 20px;">
+                    <button id="restart-btn" class="btn-start">リトライ</button>
+                </div>
+            `;
+            MESSAGE_BOX.style.display = 'block';
+            document.getElementById('restart-btn').addEventListener('click', startGame);
+        }
+
+        function incrementCombo() {
+            combo++; if (combo > maxCombo) maxCombo = combo;
+            COMBO_EL.innerText = `CHAIN: ${combo}`;
+            COMBO_EL.style.opacity = 1; COMBO_EL.classList.remove('pulse');
+            void COMBO_EL.offsetWidth; COMBO_EL.classList.add('pulse');
+            if (combo >= 10 && !isFever) setFever(true);
+        }
+        function resetCombo() { combo = 0; COMBO_EL.style.opacity = 0.5; COMBO_EL.innerText = `CHAIN: 0`; if (isFever) setFever(false); }
+        function setFever(active) { isFever = active; if (isFever) { FEVER_OVERLAY.style.opacity = 1; BG_TEXT.style.display = 'block'; document.body.style.backgroundColor = '#300'; } else { FEVER_OVERLAY.style.opacity = 0; BG_TEXT.style.display = 'none'; document.body.style.backgroundColor = '#1a1a1a'; } }
+        function enableLockButton() { BTN_LOCK.classList.remove('disabled'); }
+        function disableLockButton() { BTN_LOCK.classList.add('disabled'); }
+        function handleClampInput() {
+            if (currentState !== STATE.PLAYING) return;
+            let target = null;
+            const dropClamps = clamps.filter(c => c.active && c.state === 0);
+            dropClamps.sort((a, b) => a.x - b.x);
+            if (dropClamps.length > 0) {
+                target = dropClamps[0]; if (target.x < CANVAS.width + 100) target.triggerStop();
+            }
+        }
+        function handleLockInput() {
+            if (currentState !== STATE.PLAYING) return; if (BTN_LOCK.classList.contains('disabled')) return;
+            let target = null;
+            const stoppedClamps = clamps.filter(c => c.active && c.state === 1);
+            stoppedClamps.sort((a, b) => a.x - b.x);
+            if (stoppedClamps.length > 0) {
+                target = stoppedClamps[0];
+                const result = target.triggerLock();
+                if (result) {
+                    let color = "#aaa"; let text = result.rank;
+                    if (result.rank === "PERFECT") { color = isFever ? "#ffaa00" : "#ff00dd"; if (isFever) text += " x2"; } 
+                    else if (result.rank === "GOOD") color = "#0f0";
+                    addScore(result.score); createJudgeText(target.x, target.y - 120, text, color);
+                }
+            }
+        }
+        function addScore(pts) { 
+            score += pts; const newLevel = Math.floor(score / 100) + 1;
+            if (newLevel > currentLevel) { currentLevel = newLevel; LEVEL_EL.innerText = currentLevel; createJudgeText(CANVAS.width / 2, CANVAS.height / 3, "LEVEL UP!", "#00ffff"); if (currentLevel <= 10) { bpm = 128 + (currentLevel - 1) * 2; updateCalculatedSpeed(); } }
+            updateUI(); 
+        }
+        function damageSafety(amount) { safety -= amount; if (safety < 0) safety = 0; updateUI(); if (safety <= 0) gameOver(); }
+        function updateUI() { SCORE_EL.innerText = `${score}`; SAFETY_BAR.style.width = `${safety}%`; if (safety > 50) SAFETY_BAR.style.background = 'linear-gradient(90deg, #00ff00, #ffff00)'; else if (safety > 20) SAFETY_BAR.style.background = '#ffff00'; else SAFETY_BAR.style.background = '#ff0000'; }
+        function createParticles(x, y, color, count = 10, speedMod = 1) { for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color, speedMod)); }
+        function createJudgeText(x, y, text, color) { const el = document.createElement('div'); el.className = 'judge-text'; el.innerText = text; el.style.color = color; el.style.left = x + 'px'; el.style.top = y + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 600); }
+
+        function loop() {
+            requestAnimationFrame(loop);
+            CTX.clearRect(0, 0, CANVAS.width, CANVAS.height);
+            
+            CTX.strokeStyle = isFever ? '#520' : '#333'; CTX.lineWidth = 4;
+            let offset = (Date.now() / 10 * scrollSpeed * speedMultiplier * 0.5) % 200;
+            for (let x = -offset; x < CANVAS.width; x += 200) { CTX.beginPath(); CTX.moveTo(x, 0); CTX.lineTo(x, CANVAS.height); CTX.stroke(); }
+            
+            try {
+                for (let i = clamps.length - 1; i >= 0; i--) {
+                    clamps[i].update();
+                    if (!clamps[i].active) {
+                        clamps.splice(i, 1);
+                        continue; 
+                    }
+                }
+            } catch(e) { console.error(e); }
+
+            for (let i = clamps.length - 1; i >= 0; i--) {
+                const c = clamps[i];
+                if (c.state !== 3) c.drawBack(CTX);
+            }
+
+            let plateGradient = CTX.createLinearGradient(0, plateY, 0, plateY + plateHeight);
+            plateGradient.addColorStop(0, '#aaa');
+            plateGradient.addColorStop(0.2, '#eee'); 
+            plateGradient.addColorStop(0.5, '#888');
+            plateGradient.addColorStop(0.9, '#555');
+            CTX.fillStyle = plateGradient; 
+            CTX.fillRect(0, plateY, CANVAS.width, plateHeight);
+            CTX.fillStyle = '#fff'; CTX.fillRect(0, plateY, CANVAS.width, 1); 
+            if (isFever) { CTX.fillStyle = 'rgba(255, 100, 0, 0.2)'; CTX.fillRect(0, plateY, CANVAS.width, plateHeight); }
+
+            for (let i = clamps.length - 1; i >= 0; i--) {
+                const c = clamps[i];
+                if (c.state !== 3) c.drawFront(CTX);
+                else c.draw(CTX);
+            }
+
+            if (currentState === STATE.PLAYING) {
+                const currentTime = soundEngine.ctx ? soundEngine.ctx.currentTime : 0;
+                if (soundEngine.ctx) {
+                    while (nextNoteTime < currentTime + SCHEDULE_AHEAD_TIME) {
+                        soundEngine.playBeat(nextNoteTime, beatCount);
+                        const beatIndex = beatCount % 4;
+                        const patternLevel = Math.min(currentLevel, 5);
+                        const pattern = PATTERNS[patternLevel] || PATTERNS[1];
+                        let shouldSpawn = pattern[beatIndex] === 1;
+                        if (currentLevel > 5 && Math.random() < 0.3) shouldSpawn = !shouldSpawn; 
+                        if (shouldSpawn) clamps.push(new EagleClamp(CANVAS.width + 100)); 
+                        nextNoteTime += 60.0 / bpm; beatCount++;
+                    }
+                } else {
+                    if (Date.now() - (lastTime || 0) > (60000 / bpm) * 2) { clamps.push(new EagleClamp(CANVAS.width + 100)); lastTime = Date.now(); }
+                }
+            }
+
+            if (isFever && Math.random() < 0.2) createParticles(Math.random() * CANVAS.width, Math.random() * CANVAS.height, '#ffaa00', 1, 0.5);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i]; p.update(); p.draw(CTX); if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+        
+        initGame();
+    </script>
+</body>
+</html>
